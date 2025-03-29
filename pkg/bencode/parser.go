@@ -40,63 +40,120 @@ func parseInt(iterator *peekableIterator) (int, error) {
 	}
 }
 
+func parseStr(iterator *peekableIterator) (string, bool) {
+	originalPosition := iterator.getIndex()
+
+	strLenRaw := ""
+
+	for {
+		v, isMore := iterator.Next()
+		_, isInt := string2Int(v)
+
+		if !isMore {
+			iterator.setIndex(originalPosition)
+			return "", false
+		}
+
+		if v == ":" {
+			break
+		}
+
+		if !isInt {
+			iterator.setIndex(originalPosition)
+			return "", false
+		}
+
+		strLenRaw += v
+	}
+
+	strOffset, err := strconv.Atoi(strLenRaw)
+
+	if err != nil {
+		iterator.setIndex(originalPosition)
+		return "", false
+	}
+
+	strStartIndex := iterator.getIndex()
+	strEndIndex := strStartIndex + strOffset
+
+	str, err := iterator.slice(strStartIndex, strEndIndex)
+
+	if err != nil {
+		iterator.setIndex(originalPosition)
+		return "", false
+	}
+
+	iterator.setIndex(originalPosition)
+	iterator.moveIndex(strOffset)
+
+	return str, true
+}
+
 func Unmarshal(data string) (interface{}, error) {
 	iterator := &peekableIterator{data: data}
 
-	unmarshaledData := make([]interface{}, 0, 15)
+	unmarshalledData := make([]interface{}, 0, 15)
 
 	isList := false
 	buff := make([]interface{}, 0, 5)
 
+	listCount := 0
+
 	appendValue := func(value interface{}) {
-		buff = append(buff, value)
+		if listCount > 1 {
+			buff = append(buff, value)
+		} else {
+			unmarshalledData = append(unmarshalledData, value)
+		}
 	}
 
 	for {
-		v, isMore := iterator.Next()
-		next, _ := iterator.Peak()
+		str, isStr := parseStr(iterator)
 
-		intVal, isInt := string2Int(v)
-		_, isNextInt := string2Int(next)
-
-		if isInt && next == ":" {
-			startIndex := iterator.moveIndex(1)
-			str := iterator.slice(startIndex, intVal+startIndex)
-
-			if !isList {
+		if isStr {
+			if !isList && listCount == 0 {
 				return str, nil
 			}
 
 			appendValue(str)
 
-			iterator.moveIndex(intVal)
 			continue
-		} else if v == "i" && (isNextInt || next == "-") {
+		}
+
+		v, isMore := iterator.Next()
+		next, _ := iterator.Peak()
+
+		_, isNextInt := string2Int(next)
+
+		if v == "i" && (isNextInt || next == "-") {
 			integer, err := parseInt(iterator)
 
 			if err != nil {
 				return nil, err
 			}
 
-			if !isList {
+			if !isList && listCount == 0 {
 				return integer, nil
 			}
 
 			appendValue(integer)
-		} else if v == "l" && (isNextInt || next == "i") {
-			if isList {
-				return nil, fmt.Errorf("invalid list")
+		} else if v == "l" && (isNextInt || next == "i" || next == "l") {
+			if next == "l" {
+				listCount += 2
+				iterator.moveIndex(1)
+			} else {
+				listCount += 1
 			}
 
 			isList = true
 		} else if isList && v == "e" {
 			isList = false
 
-			if len(unmarshaledData) == 0 {
-				unmarshaledData = buff
-			} else {
-				unmarshaledData = append(unmarshaledData, buff)
+			if len(buff) > 0 {
+				unmarshalledData = append(unmarshalledData, buff)
 			}
+
+			listCount--
 			buff = make([]interface{}, 0, 5)
 		}
 
@@ -105,5 +162,5 @@ func Unmarshal(data string) (interface{}, error) {
 		}
 	}
 
-	return unmarshaledData, nil
+	return unmarshalledData, nil
 }

@@ -31,6 +31,26 @@ func TestParser(t *testing.T) {
 			isList:   true,
 			expected: []interface{}{"hello", 52},
 		},
+		{
+			input:    "lli134e9:blueberryee",
+			isList:   true,
+			expected: []interface{}{[]interface{}{134, "blueberry"}},
+		},
+		{
+			input:    "lli4eei5ee",
+			isList:   true,
+			expected: []interface{}{[]interface{}{4}, 5},
+		},
+		{
+			input:    "le",
+			isList:   true,
+			expected: []interface{}{},
+		},
+		{
+			input:    "55:http://bittorrent-test-tracker.codecrafters.io/announce",
+			isList:   false,
+			expected: "http://bittorrent-test-tracker.codecrafters.io/announce",
+		},
 	}
 
 	for _, tc := range testCases {
