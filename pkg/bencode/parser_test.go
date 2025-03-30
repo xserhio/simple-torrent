@@ -47,6 +47,11 @@ func TestParser(t *testing.T) {
 			expected: []interface{}{},
 		},
 		{
+			input:    "de",
+			isList:   true,
+			expected: map[string]interface{}{},
+		},
+		{
 			input:    "55:http://bittorrent-test-tracker.codecrafters.io/announce",
 			isList:   false,
 			expected: "http://bittorrent-test-tracker.codecrafters.io/announce",
