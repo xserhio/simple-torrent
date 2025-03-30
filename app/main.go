@@ -1,13 +1,12 @@
 package main
 
 import (
-	"crypto/sha1"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode/decoder"
-	bencodeEncoder "github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode/encoder"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/torrent"
 	"os"
+	"strings"
 )
 
 func main() {
@@ -30,52 +29,47 @@ func main() {
 		fmt.Println(string(jsonOutput))
 		os.Exit(0)
 	} else if command == "info" {
-		torrentFile := os.Args[2]
-
-		raw, err := os.ReadFile(torrentFile)
+		torrentClient, err := torrent.NewClient(os.Args[2])
 
 		if err != nil {
 			panic(err)
 		}
 
-		bencodeDecoder.SetRawMode(true)
+		announce, ok := torrentClient.GetAnnounce()
 
-		b, err := bencodeDecoder.Decode(raw)
+		if !ok {
+			panic("malformed torrent file could not find announce")
+		}
+
+		torrentFileLength, ok := torrentClient.GetFileLength()
+
+		if !ok {
+			panic("malformed torrent file could not find file length")
+		}
+
+		torrentId, ok, err := torrentClient.GetTorrentId()
 
 		if err != nil {
 			panic(err)
 		}
 
-		announce, ok := b.(map[string]any)["announce"]
-
 		if !ok {
-			panic("could not find announce")
+			panic("malformed torrent file could not find torrent info")
 		}
 
-		info, ok := b.(map[string]any)["info"]
-
-		if !ok {
-			panic("could not find info")
-		}
-
-		encodedInfo, err := bencodeEncoder.Encode(info)
+		pieces, err := torrentClient.GetPiecesHex()
 
 		if err != nil {
 			panic(err)
 		}
 
-		hasher := sha1.New()
-
-		hasher.Write(encodedInfo)
-		torrentId := hex.EncodeToString(hasher.Sum(nil))
-
-		length, ok := info.(map[string]any)["length"]
+		pieceLength, ok := torrentClient.GetPieceLength()
 
 		if !ok {
-			panic("could not find length")
+			panic("malformed torrent file could not find piece length")
 		}
 
-		fmt.Printf("Tracker URL: %s\nLength: %d\nInfo Hash: %s\n", string(announce.([]byte)), length, torrentId)
+		fmt.Printf("Tracker URL: %s\nLength: %d\nInfo Hash: %s\nPiece Length: %d\nPieces:\n%s\n", announce, torrentFileLength, torrentId, pieceLength, strings.Join(pieces, "\n"))
 		os.Exit(0)
 	} else {
 		fmt.Println("Unknown command: " + command)
