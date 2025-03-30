@@ -2,20 +2,24 @@ package bencode
 
 import "fmt"
 
-func parseValue(iterator *peekableIterator) (any, error) {
-	str, isStr := parseStr(iterator)
+func (p *Parser) parseDictValue(iterator *peekableIterator) (any, error) {
+	str, isStr := p.parseStr(iterator)
 
 	if isStr {
-		return str, nil
+		if p.IsRawMode {
+			return str, nil
+		}
+
+		return string(str), nil
 	}
 
-	num, intErr := parseInt(iterator)
+	num, intErr := p.parseInt(iterator)
 
 	if intErr == nil {
 		return num, nil
 	}
 
-	list, isList, err := parseList(iterator)
+	list, isList, err := p.parseList(iterator)
 
 	if err != nil {
 		return nil, err
@@ -25,7 +29,7 @@ func parseValue(iterator *peekableIterator) (any, error) {
 		return list, err
 	}
 
-	dict, isDict, err := parseDict(iterator)
+	dict, isDict, err := p.parseDict(iterator)
 
 	if err != nil {
 		return nil, err
@@ -38,7 +42,7 @@ func parseValue(iterator *peekableIterator) (any, error) {
 	return nil, fmt.Errorf("invalid value")
 }
 
-func parseDict(iterator *peekableIterator) (interface{}, bool, error) {
+func (p *Parser) parseDict(iterator *peekableIterator) (interface{}, bool, error) {
 	originalIndex := iterator.getIndex()
 
 	onFailed := func() {
@@ -47,7 +51,7 @@ func parseDict(iterator *peekableIterator) (interface{}, bool, error) {
 
 	v, isMore := iterator.Next()
 
-	if v != "d" {
+	if v != DictDelimiter {
 		onFailed()
 		return nil, false, nil
 	}
@@ -59,20 +63,20 @@ func parseDict(iterator *peekableIterator) (interface{}, bool, error) {
 
 	dict := make(map[string]interface{})
 
-	appendValue := func(key string) error {
-		val, err := parseValue(iterator)
+	appendValue := func(key []byte) error {
+		val, err := p.parseDictValue(iterator)
 
 		if err != nil {
 			return err
 		}
 
-		dict[key] = val
+		dict[string(key)] = val
 
 		return nil
 	}
 
 	for {
-		str, isStr := parseStr(iterator)
+		str, isStr := p.parseStr(iterator)
 
 		if isStr {
 			err := appendValue(str)
@@ -88,11 +92,11 @@ func parseDict(iterator *peekableIterator) (interface{}, bool, error) {
 		v, isMore = iterator.Next()
 		next, _ := iterator.Peak()
 
-		_, isNextInt := string2Int(next)
+		_, isNextInt := byte2Int(next)
 
-		if v == "i" && (isNextInt || next == "-") {
+		if v == IntDelimiter && (isNextInt || next == MinusCharCode) {
 			return next, false, fmt.Errorf("dictionary key can be only string")
-		} else if v == "e" {
+		} else if v == EndDelimiter {
 			break
 		}
 

@@ -2,7 +2,7 @@ package bencode
 
 import "fmt"
 
-func parseList(iterator *peekableIterator) (interface{}, bool, error) {
+func (p *Parser) parseList(iterator *peekableIterator) (interface{}, bool, error) {
 	originalIndex := iterator.getIndex()
 
 	onFailed := func() {
@@ -11,7 +11,7 @@ func parseList(iterator *peekableIterator) (interface{}, bool, error) {
 
 	v, isMore := iterator.Next()
 
-	if v != "l" {
+	if v != ListDelimiter {
 		onFailed()
 		return nil, false, nil
 	}
@@ -29,10 +29,14 @@ func parseList(iterator *peekableIterator) (interface{}, bool, error) {
 	}
 
 	for {
-		str, isStr := parseStr(iterator)
+		str, isStr := p.parseStr(iterator)
 
 		if isStr {
-			appendValue(str)
+			if p.IsRawMode {
+				appendValue(str)
+			} else {
+				appendValue(string(str))
+			}
 
 			continue
 		}
@@ -40,10 +44,10 @@ func parseList(iterator *peekableIterator) (interface{}, bool, error) {
 		v, isMore = iterator.Next()
 		next, _ := iterator.Peak()
 
-		_, isNextInt := string2Int(next)
+		_, isNextInt := byte2Int(next)
 
-		if v == "i" && (isNextInt || next == "-") {
-			integer, err := parseInt(iterator)
+		if v == IntDelimiter && (isNextInt || next == MinusCharCode) {
+			integer, err := p.parseInt(iterator)
 
 			if err != nil {
 				onFailed()
@@ -51,9 +55,9 @@ func parseList(iterator *peekableIterator) (interface{}, bool, error) {
 			}
 
 			appendValue(integer)
-		} else if v == "l" {
+		} else if v == ListDelimiter {
 			iterator.moveIndex(-1)
-			sublist, isList, err := parseList(iterator)
+			sublist, isList, err := p.parseList(iterator)
 
 			if err != nil {
 				onFailed()
@@ -66,7 +70,7 @@ func parseList(iterator *peekableIterator) (interface{}, bool, error) {
 				onFailed()
 				return nil, false, fmt.Errorf("invalid sublist")
 			}
-		} else if v == "e" {
+		} else if v == EndDelimiter {
 			break
 		}
 

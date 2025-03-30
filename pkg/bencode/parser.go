@@ -1,9 +1,23 @@
 package bencode
 
-func Unmarshal(data string) (interface{}, error) {
+type Parser struct {
+	IsRawMode bool
+}
+
+func NewParser(isRawMode bool) *Parser {
+	return &Parser{
+		IsRawMode: isRawMode,
+	}
+}
+
+func (p *Parser) SetRawMode(isRawMode bool) {
+	p.IsRawMode = isRawMode
+}
+
+func (p *Parser) Decode(data []byte) (interface{}, error) {
 	iterator := &peekableIterator{data: data}
 
-	dict, isDict, err := parseDict(iterator)
+	dict, isDict, err := p.parseDict(iterator)
 
 	if err != nil {
 		return nil, err
@@ -13,7 +27,7 @@ func Unmarshal(data string) (interface{}, error) {
 		return dict, nil
 	}
 
-	list, isList, err := parseList(iterator)
+	list, isList, err := p.parseList(iterator)
 
 	if err != nil {
 		return nil, err
@@ -25,15 +39,19 @@ func Unmarshal(data string) (interface{}, error) {
 
 	iterator.setIndex(0)
 
-	str, isStr := parseStr(iterator)
+	str, isStr := p.parseStr(iterator)
 
 	if isStr {
-		return str, nil
+		if p.IsRawMode {
+			return str, nil
+		}
+
+		return string(str), nil
 	}
 
 	iterator.setIndex(1)
 
-	intVal, err := parseInt(iterator)
+	intVal, err := p.parseInt(iterator)
 
 	if err != nil {
 		return nil, err

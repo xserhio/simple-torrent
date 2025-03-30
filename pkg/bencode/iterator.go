@@ -3,20 +3,20 @@ package bencode
 import "fmt"
 
 type peekableIterator struct {
-	data  string
+	data  []byte
 	index int
 }
 
-func newPeekableIterator(data string) *peekableIterator {
+func newPeekableIterator(data []byte) *peekableIterator {
 	return &peekableIterator{
 		data:  data,
 		index: 0,
 	}
 }
 
-func (it *peekableIterator) slice(start int, end int) (string, error) {
+func (it *peekableIterator) slice(start int, end int) ([]byte, error) {
 	if end > len(it.data) {
-		return "", fmt.Errorf("iterator slice invalid end value")
+		return nil, fmt.Errorf("iterator slice invalid end value")
 	}
 
 	return it.data[start:end], nil
@@ -36,21 +36,21 @@ func (it *peekableIterator) setIndex(newIndex int) {
 	it.index = newIndex
 }
 
-func (it *peekableIterator) Next() (string, bool) {
+func (it *peekableIterator) Next() (byte, bool) {
 	if it.index >= len(it.data) {
-		return "", false
+		return 0, false
 	}
 
-	value := string(it.data[it.index])
+	value := it.data[it.index]
 	it.index++
 
 	return value, true
 }
 
-func (it *peekableIterator) Peak() (string, bool) {
+func (it *peekableIterator) Peak() (byte, bool) {
 	if it.index >= len(it.data) {
-		return "", false
+		return 0, false
 	}
 
-	return string(it.data[it.index]), true
+	return it.data[it.index], true
 }

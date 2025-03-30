@@ -1,45 +1,43 @@
 package bencode
 
-import "strconv"
-
-func parseStr(iterator *peekableIterator) (string, bool) {
+func (p *Parser) parseStr(iterator *peekableIterator) ([]byte, bool) {
 	originalPosition := iterator.getIndex()
 
 	onFailed := func() {
 		iterator.setIndex(originalPosition)
 	}
 
-	strLenRaw := ""
+	strLenRaw := make([]byte, 0, 10)
 
 	delimIndex := 0
 
 	for {
 		v, isMore := iterator.Next()
-		_, isInt := string2Int(v)
+		_, isInt := byte2Int(v)
 
 		if !isMore {
 			onFailed()
-			return "", false
+			return nil, false
 		}
 
-		if v == ":" {
+		if v == StringDelimiter {
 			delimIndex = iterator.getIndex()
 			break
 		}
 
 		if !isInt {
 			onFailed()
-			return "", false
+			return nil, false
 		}
 
-		strLenRaw += v
+		strLenRaw = append(strLenRaw, v)
 	}
 
-	strOffset, err := strconv.Atoi(strLenRaw)
+	strOffset, ok := bytes2Int(strLenRaw)
 
-	if err != nil {
+	if !ok {
 		onFailed()
-		return "", false
+		return nil, false
 	}
 
 	strStartIndex := iterator.getIndex()
@@ -49,7 +47,7 @@ func parseStr(iterator *peekableIterator) (string, bool) {
 
 	if err != nil {
 		onFailed()
-		return "", false
+		return nil, false
 	}
 
 	iterator.setIndex(delimIndex)
