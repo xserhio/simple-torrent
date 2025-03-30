@@ -1,8 +1,11 @@
-package bencode
+package decoder
 
-import "fmt"
+import (
+	"fmt"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode"
+)
 
-func (p *Parser) parseDictValue(iterator *peekableIterator) (any, error) {
+func (p *Decoder) parseDictValue(iterator *peekableIterator) (any, error) {
 	str, isStr := p.parseStr(iterator)
 
 	if isStr {
@@ -42,7 +45,7 @@ func (p *Parser) parseDictValue(iterator *peekableIterator) (any, error) {
 	return nil, fmt.Errorf("invalid value")
 }
 
-func (p *Parser) parseDict(iterator *peekableIterator) (interface{}, bool, error) {
+func (p *Decoder) parseDict(iterator *peekableIterator) (interface{}, bool, error) {
 	originalIndex := iterator.getIndex()
 
 	onFailed := func() {
@@ -51,7 +54,7 @@ func (p *Parser) parseDict(iterator *peekableIterator) (interface{}, bool, error
 
 	v, isMore := iterator.Next()
 
-	if v != DictDelimiter {
+	if v != bencode.DictDelimiter {
 		onFailed()
 		return nil, false, nil
 	}
@@ -92,11 +95,11 @@ func (p *Parser) parseDict(iterator *peekableIterator) (interface{}, bool, error
 		v, isMore = iterator.Next()
 		next, _ := iterator.Peak()
 
-		_, isNextInt := byte2Int(next)
+		_, isNextInt := bencode.Byte2Int(next)
 
-		if v == IntDelimiter && (isNextInt || next == MinusCharCode) {
+		if v == bencode.IntDelimiter && (isNextInt || next == bencode.MinusCharCode) {
 			return next, false, fmt.Errorf("dictionary key can be only string")
-		} else if v == EndDelimiter {
+		} else if v == bencode.EndDelimiter {
 			break
 		}
 

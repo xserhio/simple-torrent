@@ -1,4 +1,4 @@
-package bencode
+package decoder
 
 import (
 	"encoding/json"
@@ -48,11 +48,11 @@ func TestParser(t *testing.T) {
 		},
 	}
 
-	parser := Parser{IsRawMode: false}
+	Decoder := Decoder{IsRawMode: false}
 
 	for _, tc := range testCases {
-		t.Run("Parser test", func(t *testing.T) {
-			result, err := parser.Decode([]byte(tc.input))
+		t.Run("Decoder test", func(t *testing.T) {
+			result, err := Decoder.Decode([]byte(tc.input))
 			if err != nil {
 				t.Fatal(err)
 			}

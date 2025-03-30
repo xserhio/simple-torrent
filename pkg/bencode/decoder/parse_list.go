@@ -1,8 +1,11 @@
-package bencode
+package decoder
 
-import "fmt"
+import (
+	"fmt"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode"
+)
 
-func (p *Parser) parseList(iterator *peekableIterator) (interface{}, bool, error) {
+func (p *Decoder) parseList(iterator *peekableIterator) (interface{}, bool, error) {
 	originalIndex := iterator.getIndex()
 
 	onFailed := func() {
@@ -11,7 +14,7 @@ func (p *Parser) parseList(iterator *peekableIterator) (interface{}, bool, error
 
 	v, isMore := iterator.Next()
 
-	if v != ListDelimiter {
+	if v != bencode.ListDelimiter {
 		onFailed()
 		return nil, false, nil
 	}
@@ -44,9 +47,9 @@ func (p *Parser) parseList(iterator *peekableIterator) (interface{}, bool, error
 		v, isMore = iterator.Next()
 		next, _ := iterator.Peak()
 
-		_, isNextInt := byte2Int(next)
+		_, isNextInt := bencode.Byte2Int(next)
 
-		if v == IntDelimiter && (isNextInt || next == MinusCharCode) {
+		if v == bencode.IntDelimiter && (isNextInt || next == bencode.MinusCharCode) {
 			integer, err := p.parseInt(iterator)
 
 			if err != nil {
@@ -55,7 +58,7 @@ func (p *Parser) parseList(iterator *peekableIterator) (interface{}, bool, error
 			}
 
 			appendValue(integer)
-		} else if v == ListDelimiter {
+		} else if v == bencode.ListDelimiter {
 			iterator.moveIndex(-1)
 			sublist, isList, err := p.parseList(iterator)
 
@@ -70,7 +73,7 @@ func (p *Parser) parseList(iterator *peekableIterator) (interface{}, bool, error
 				onFailed()
 				return nil, false, fmt.Errorf("invalid sublist")
 			}
-		} else if v == EndDelimiter {
+		} else if v == bencode.EndDelimiter {
 			break
 		}
 

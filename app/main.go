@@ -1,16 +1,19 @@
 package main
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode/decoder"
+	bencodeEncoder "github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode/encoder"
 	"os"
 )
 
 func main() {
 	command := os.Args[1]
 
-	bencodeDecoder := bencode.Parser{IsRawMode: false}
+	bencodeDecoder := decoder.Decoder{IsRawMode: false}
 
 	if command == "decode" {
 		bencodedValue := os.Args[2]
@@ -25,6 +28,7 @@ func main() {
 
 		jsonOutput, _ := json.Marshal(decoded)
 		fmt.Println(string(jsonOutput))
+		os.Exit(0)
 	} else if command == "info" {
 		torrentFile := os.Args[2]
 
@@ -54,14 +58,25 @@ func main() {
 			panic("could not find info")
 		}
 
+		encodedInfo, err := bencodeEncoder.Encode(info)
+
+		if err != nil {
+			panic(err)
+		}
+
+		hasher := sha1.New()
+
+		hasher.Write(encodedInfo)
+		torrentId := hex.EncodeToString(hasher.Sum(nil))
+
 		length, ok := info.(map[string]any)["length"]
 
 		if !ok {
 			panic("could not find length")
 		}
 
-		fmt.Printf("Tracker URL: %s\nLength: %d", string(announce.([]byte)), length)
-
+		fmt.Printf("Tracker URL: %s\nLength: %d\nInfo Hash: %s\n", string(announce.([]byte)), length, torrentId)
+		os.Exit(0)
 	} else {
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

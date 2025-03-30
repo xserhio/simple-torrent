@@ -1,20 +1,20 @@
-package bencode
+package decoder
 
-type Parser struct {
+type Decoder struct {
 	IsRawMode bool
 }
 
-func NewParser(isRawMode bool) *Parser {
-	return &Parser{
+func NewParser(isRawMode bool) *Decoder {
+	return &Decoder{
 		IsRawMode: isRawMode,
 	}
 }
 
-func (p *Parser) SetRawMode(isRawMode bool) {
+func (p *Decoder) SetRawMode(isRawMode bool) {
 	p.IsRawMode = isRawMode
 }
 
-func (p *Parser) Decode(data []byte) (interface{}, error) {
+func (p *Decoder) Decode(data []byte) (interface{}, error) {
 	iterator := &peekableIterator{data: data}
 
 	dict, isDict, err := p.parseDict(iterator)

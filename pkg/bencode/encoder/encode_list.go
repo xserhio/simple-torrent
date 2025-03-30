@@ -1,0 +1,48 @@
+package encoder
+
+import (
+	"fmt"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode"
+)
+
+func encodeList(list []interface{}) ([]byte, error) {
+	encoded := make([]byte, 0, 15)
+
+	encoded = append(encoded, bencode.ListDelimiter)
+
+	for _, e := range list {
+		switch v := e.(type) {
+		case []byte:
+			encV := encodeBytes(v)
+			encoded = append(encoded, encV...)
+		case string:
+			encV := encodeStr(v)
+			encoded = append(encoded, encV...)
+		case int:
+			encV := encodeInt(v)
+			encoded = append(encoded, encV...)
+		case []interface{}:
+			encV, err := encodeList(v)
+
+			if err != nil {
+				return nil, err
+			}
+
+			encoded = append(encoded, encV...)
+		case map[string]interface{}:
+			encV, err := encodeDict(v)
+
+			if err != nil {
+				return nil, err
+			}
+
+			encoded = append(encoded, encV...)
+		default:
+			return nil, fmt.Errorf("unknown type: %v", v)
+		}
+	}
+
+	encoded = append(encoded, bencode.EndDelimiter)
+
+	return encoded, nil
+}

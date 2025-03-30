@@ -1,10 +1,11 @@
-package bencode
+package decoder
 
 import (
 	"fmt"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode"
 )
 
-func (p *Parser) parseInt(iterator *peekableIterator) (int, error) {
+func (p *Decoder) parseInt(iterator *peekableIterator) (int, error) {
 	originalIndex := iterator.getIndex()
 
 	onFailed := func() {
@@ -16,7 +17,7 @@ func (p *Parser) parseInt(iterator *peekableIterator) (int, error) {
 	for {
 		next, isMore := iterator.Next()
 
-		if next == IntDelimiter {
+		if next == bencode.IntDelimiter {
 			continue
 		}
 
@@ -25,8 +26,8 @@ func (p *Parser) parseInt(iterator *peekableIterator) (int, error) {
 			return 0, fmt.Errorf("invalid integer")
 		}
 
-		if next == EndDelimiter {
-			integer, ok := bytes2Int(intRaw)
+		if next == bencode.EndDelimiter {
+			integer, ok := bencode.Bytes2Int(intRaw)
 
 			if !ok {
 				onFailed()

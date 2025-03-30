@@ -1,6 +1,8 @@
-package bencode
+package decoder
 
-func (p *Parser) parseStr(iterator *peekableIterator) ([]byte, bool) {
+import "github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode"
+
+func (p *Decoder) parseStr(iterator *peekableIterator) ([]byte, bool) {
 	originalPosition := iterator.getIndex()
 
 	onFailed := func() {
@@ -13,14 +15,14 @@ func (p *Parser) parseStr(iterator *peekableIterator) ([]byte, bool) {
 
 	for {
 		v, isMore := iterator.Next()
-		_, isInt := byte2Int(v)
+		_, isInt := bencode.Byte2Int(v)
 
 		if !isMore {
 			onFailed()
 			return nil, false
 		}
 
-		if v == StringDelimiter {
+		if v == bencode.StringDelimiter {
 			delimIndex = iterator.getIndex()
 			break
 		}
@@ -33,7 +35,7 @@ func (p *Parser) parseStr(iterator *peekableIterator) ([]byte, bool) {
 		strLenRaw = append(strLenRaw, v)
 	}
 
-	strOffset, ok := bytes2Int(strLenRaw)
+	strOffset, ok := bencode.Bytes2Int(strLenRaw)
 
 	if !ok {
 		onFailed()
