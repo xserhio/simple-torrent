@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode/decoder"
@@ -10,6 +11,7 @@ import (
 )
 
 func main() {
+	torrent.NewClient("/home/seroha/GolandProjects/codecrafters-bittorrent-go/sample.torrent")
 	command := os.Args[1]
 
 	bencodeDecoder := decoder.Decoder{IsRawMode: false}
@@ -69,8 +71,37 @@ func main() {
 			panic("malformed torrent file could not find piece length")
 		}
 
-		fmt.Printf("Tracker URL: %s\nLength: %d\nInfo Hash: %s\nPiece Length: %d\nPieces:\n%s\n", announce, torrentFileLength, torrentId, pieceLength, strings.Join(pieces, "\n"))
+		fmt.Printf(
+			"Tracker URL: %s\n"+
+				"Length: %d\n"+
+				"Info Hash: %s\n"+
+				"Piece Length: %d\n"+
+				"Pieces:\n"+
+				"%s\n",
+			announce,
+			torrentFileLength,
+			hex.EncodeToString(torrentId),
+			pieceLength,
+			strings.Join(pieces, "\n"),
+		)
+
 		os.Exit(0)
+	} else if command == "peers" {
+		torrentClient, err := torrent.NewClient(os.Args[2])
+
+		if err != nil {
+			panic(err)
+		}
+
+		err = torrentClient.DiscoverPeers()
+
+		if err != nil {
+			panic(err)
+		}
+
+		peers := torrentClient.GetPeers()
+
+		fmt.Println(strings.Join(peers, "\n"))
 	} else {
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

@@ -43,7 +43,7 @@ func (p *Decoder) parseStr(iterator *peekableIterator) ([]byte, bool) {
 	}
 
 	strStartIndex := iterator.getIndex()
-	strEndIndex := strStartIndex + strOffset
+	strEndIndex := strStartIndex + int(strOffset)
 
 	str, err := iterator.slice(strStartIndex, strEndIndex)
 
@@ -53,7 +53,7 @@ func (p *Decoder) parseStr(iterator *peekableIterator) ([]byte, bool) {
 	}
 
 	iterator.setIndex(delimIndex)
-	iterator.moveIndex(strOffset)
+	iterator.moveIndex(int(strOffset))
 
 	return str, true
 }

@@ -5,7 +5,7 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode"
 )
 
-func (p *Decoder) parseInt(iterator *peekableIterator) (int, error) {
+func (p *Decoder) parseInt(iterator *peekableIterator) (int64, error) {
 	originalIndex := iterator.getIndex()
 
 	onFailed := func() {

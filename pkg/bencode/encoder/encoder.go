@@ -17,6 +17,9 @@ func Encode(data any) ([]byte, error) {
 	case int:
 		encV := encodeInt(v)
 		encoded = append(encoded, encV...)
+	case int64:
+		encV := encodeInt64(v)
+		encoded = append(encoded, encV...)
 	case []interface{}:
 		encV, err := encodeList(v)
 
