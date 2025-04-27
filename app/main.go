@@ -11,7 +11,6 @@ import (
 )
 
 func main() {
-	torrent.NewClient("/home/seroha/GolandProjects/codecrafters-bittorrent-go/sample.torrent")
 	command := os.Args[1]
 
 	bencodeDecoder := decoder.Decoder{IsRawMode: false}
@@ -102,6 +101,22 @@ func main() {
 		peers := torrentClient.GetPeers()
 
 		fmt.Println(strings.Join(peers, "\n"))
+	} else if command == "handshake" {
+		torrentClient, err := torrent.NewClient(os.Args[2])
+
+		if err != nil {
+			panic(err)
+		}
+
+		peer := os.Args[3]
+
+		peerId, err := torrentClient.PeerHandshake(peer)
+
+		if err != nil {
+			panic(err)
+		}
+
+		fmt.Printf("Peer ID: %s\n", hex.EncodeToString(peerId))
 	} else {
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)
