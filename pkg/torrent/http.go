@@ -28,7 +28,7 @@ func (c *Client) makeHttpReq(urlStr string, query map[string]string, method Http
 	var lastErr error
 	client := &http.Client{}
 
-	for attempt := 1; attempt <= maxRetries; attempt++ {
+	for attempt := 1; attempt <= httpMaxRetries; attempt++ {
 		req, err := http.NewRequest(string(method), parsedURL.String(), nil)
 		if err != nil {
 			return nil, fmt.Errorf("error creating HTTP request: %w", err)
@@ -62,5 +62,5 @@ func (c *Client) makeHttpReq(urlStr string, query map[string]string, method Http
 		return body, nil
 	}
 
-	return nil, fmt.Errorf("failed after %d attempts: %w", maxRetries, lastErr)
+	return nil, fmt.Errorf("failed after %d attempts: %w", httpMaxRetries, lastErr)
 }

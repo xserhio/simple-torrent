@@ -7,6 +7,7 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencode/decoder"
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/torrent"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -30,45 +31,21 @@ func main() {
 		fmt.Println(string(jsonOutput))
 		os.Exit(0)
 	} else if command == "info" {
-		torrentClient, err := torrent.NewClient(os.Args[2])
+		torrentClient, err := torrent.NewClient(os.Args[2], false)
 
 		if err != nil {
 			panic(err)
 		}
 
-		announce, ok := torrentClient.GetAnnounce()
+		announce := torrentClient.GetAnnounce()
 
-		if !ok {
-			panic("malformed torrent file could not find announce")
-		}
+		torrentFileLength := torrentClient.GetFileLen()
 
-		torrentFileLength, ok := torrentClient.GetFileLength()
+		torrentId := torrentClient.GetTorrentId()
 
-		if !ok {
-			panic("malformed torrent file could not find file length")
-		}
+		pieces := torrentClient.GetPiecesHash()
 
-		torrentId, ok, err := torrentClient.GetTorrentId()
-
-		if err != nil {
-			panic(err)
-		}
-
-		if !ok {
-			panic("malformed torrent file could not find torrent info")
-		}
-
-		pieces, err := torrentClient.GetPiecesHex()
-
-		if err != nil {
-			panic(err)
-		}
-
-		pieceLength, ok := torrentClient.GetPieceLength()
-
-		if !ok {
-			panic("malformed torrent file could not find piece length")
-		}
+		pieceLength := torrentClient.GetPieceLength()
 
 		fmt.Printf(
 			"Tracker URL: %s\n"+
@@ -86,13 +63,7 @@ func main() {
 
 		os.Exit(0)
 	} else if command == "peers" {
-		torrentClient, err := torrent.NewClient(os.Args[2])
-
-		if err != nil {
-			panic(err)
-		}
-
-		err = torrentClient.DiscoverPeers()
+		torrentClient, err := torrent.NewClient(os.Args[2], true)
 
 		if err != nil {
 			panic(err)
@@ -102,7 +73,7 @@ func main() {
 
 		fmt.Println(strings.Join(peers, "\n"))
 	} else if command == "handshake" {
-		torrentClient, err := torrent.NewClient(os.Args[2])
+		torrentClient, err := torrent.NewClient(os.Args[2], true)
 
 		if err != nil {
 			panic(err)
@@ -117,6 +88,44 @@ func main() {
 		}
 
 		fmt.Printf("Peer ID: %s\n", hex.EncodeToString(peerId))
+	} else if command == "download_piece" {
+		outputFile := os.Args[3]
+		pieceIndexRaw := os.Args[5]
+
+		pieceIndex, err := strconv.Atoi(pieceIndexRaw)
+
+		if err != nil {
+			panic(err)
+		}
+
+		torrentClient, err := torrent.NewClient(os.Args[4], true)
+
+		if err != nil {
+			panic(err)
+		}
+
+		peers := torrentClient.GetPeers()
+
+		if len(peers) == 0 {
+			panic("No peers found")
+		}
+
+		_, err = torrentClient.PeerHandshake(peers[0])
+
+		if err != nil {
+			panic(err)
+		}
+
+		piece, err := torrentClient.DownloadPiece(pieceIndex)
+
+		if err != nil {
+			panic(err)
+		}
+
+		err = os.WriteFile(outputFile, piece, 0644)
+		if err != nil {
+			panic(err)
+		}
 	} else {
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

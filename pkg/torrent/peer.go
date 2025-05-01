@@ -2,6 +2,7 @@ package torrent
 
 import (
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -20,84 +21,136 @@ func parsePeer(peersRaw []byte) []string {
 	return peers
 }
 
-func (c *Client) PeerHandshakeMsg() ([]byte, error) {
-	msg := make([]byte, peerMsgLen)
-
-	protocolStrLen := len(bittorrentProtocolStr)
-
-	cursor := 0
-
-	msg[cursor] = byte(protocolStrLen)
-
-	cursor++
-
-	err := insertBytesToByteArray(msg, []byte(bittorrentProtocolStr), cursor)
-
-	if err != nil {
-		return nil, err
-	}
-
-	cursor += protocolStrLen
-
-	err = insertBytesToByteArray(msg, []byte(peerMsgReservedBytesStr), cursor)
-
-	if err != nil {
-		return nil, err
-	}
-
-	cursor += len(peerMsgReservedBytesStr)
-
-	err = insertBytesToByteArray(msg, c.torrentId, cursor)
-	if err != nil {
-		return nil, err
-	}
-
-	cursor += len(c.torrentId)
-
-	randBytes, err := RandBytes(20)
-
-	if err != nil {
-		return nil, err
-	}
-
-	err = insertBytesToByteArray(msg, randBytes, cursor)
-	if err != nil {
-		return nil, err
-	}
-
-	return msg, nil
-}
-
 func (c *Client) PeerHandshake(peer string) ([]byte, error) {
 	tcpClient := &Tcp{}
 
-	conn, err := tcpClient.NewConn(peer, peerMsgLen)
+	conn, err := tcpClient.NewConn(peer, peerHandshakeMsgLen)
 	if err != nil {
 		return nil, fmt.Errorf("connection error %w", err)
 	}
 
 	msg, err := c.PeerHandshakeMsg()
 
+	closeConn := func() {
+		tcpClient.Close()
+	}
+
 	if err != nil {
+		closeConn()
 		return nil, fmt.Errorf("error generating peer handshake msg: %w", err)
 	}
 
-	res, err := conn.Send(msg)
+	err = conn.Send(msg)
 
 	if err != nil {
+		closeConn()
+
 		return nil, fmt.Errorf("error sending peer handshake: %w", err)
 	}
 
-	peerId := res[peerMsgLen-20 : peerMsgLen]
+	res := make([]byte, peerHandshakeMsgLen)
+
+	err = conn.ReadToBuf(res)
+
+	if err != nil {
+		return nil, fmt.Errorf("error getting peer handshake msg: %w", err)
+	}
+
+	peerId := res[peerHandshakeMsgLen-20 : peerHandshakeMsgLen]
+
+	c.tcpClient = conn
 
 	return peerId, err
 }
 
-func (c *Client) DiscoverPeers() error {
-	announce, ok := c.GetAnnounce()
-	if !ok {
-		return fmt.Errorf("malformed torrent file could not find announce")
+func (c *Client) checkPiece(piece []byte, pieceIndex int) bool {
+	pieceHash := sha1Hash(piece)
+	etalonPieceHash := c.piecesHash[pieceIndex]
+
+	pieceHashHex := hex.EncodeToString(pieceHash)
+
+	if pieceHashHex != etalonPieceHash {
+		return false
 	}
+
+	return true
+}
+
+func (c *Client) DownloadPiece(index int) ([]byte, error) {
+	pieceLen := c.GetPieceLen(index)
+	blockCount := getPieceBlockCount(pieceLen)
+
+	pieceCount := len(c.piecesHash)
+
+	if index >= pieceCount || index < 0 {
+		return nil, errors.New("piece index out of range")
+	}
+
+	if c.tcpClient == nil {
+		return nil, fmt.Errorf("no active connection")
+	}
+
+	_, err := c.ReadMsg(BITFIELD_MSG)
+
+	if err != nil {
+		return nil, err
+	}
+
+	msg := c.makeBittorrentMsg(INTERESTED_MSG, []byte{})
+
+	err = c.tcpClient.Send(msg)
+
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = c.ReadMsg(UNCHOKE_MSG)
+
+	blocks := make([]PieceBlock, blockCount)
+
+	for i := 0; i < blockCount; i++ {
+		msg, err := c.getPieceMsg(i, index)
+
+		if err != nil {
+			return nil, err
+		}
+
+		err = c.tcpClient.Send(msg)
+
+		if err != nil {
+			return nil, err
+		}
+
+		pieceData, err := c.ReadMsg(PIECE_MSG)
+
+		if err != nil {
+			return nil, err
+		}
+
+		block := parsePieceMsg(pieceData)
+
+		blockIndex := pieceBlockNum(block)
+
+		blocks[blockIndex] = block
+	}
+
+	var piece []byte
+
+	for _, block := range blocks {
+		piece = append(piece, block.block...)
+	}
+
+	isPieceValid := c.checkPiece(piece, index)
+
+	if !isPieceValid {
+		return nil, errors.New("can't download piece hash integrity check failed")
+	}
+
+	return piece, err
+}
+
+func (c *Client) DiscoverPeers() error {
+	announce := c.GetAnnounce()
 
 	p := map[string]string{
 		"info_hash":  string(c.torrentId),
@@ -105,7 +158,7 @@ func (c *Client) DiscoverPeers() error {
 		"uploaded":   "0",
 		"peer_id":    c.peerId,
 		"downloaded": "0",
-		"left":       strconv.FormatInt(c.targetFileLength, 10),
+		"left":       strconv.Itoa(c.fileLen),
 		"compact":    "1",
 	}
 
@@ -115,6 +168,7 @@ func (c *Client) DiscoverPeers() error {
 	}
 
 	res, err := c.bencodeDecoder.Decode(resRaw)
+
 	if err != nil {
 		return err
 	}
@@ -136,6 +190,5 @@ func (c *Client) DiscoverPeers() error {
 		return errors.New("invalid announce response peers list is empty")
 	}
 
-	fmt.Printf("discovered %v peers\n", c.peers)
 	return nil
 }
