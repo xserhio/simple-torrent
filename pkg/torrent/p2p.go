@@ -124,6 +124,8 @@ func (c *Client) DownloadFile(outPath string) error {
 	for i := 0; i < pieceCount; i++ {
 		piece, err := c.DownloadPiece(i)
 
+		fmt.Println(piece, err, i, " downloaded")
+
 		if err != nil {
 			return err
 		}
