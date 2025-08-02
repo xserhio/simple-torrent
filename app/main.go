@@ -104,18 +104,6 @@ func main() {
 			panic(err)
 		}
 
-		peers := torrentClient.GetPeers()
-
-		if len(peers) == 0 {
-			panic("No peers found")
-		}
-
-		_, err = torrentClient.PeerHandshake(peers[0])
-
-		if err != nil {
-			panic(err)
-		}
-
 		piece, err := torrentClient.DownloadPiece(pieceIndex)
 
 		if err != nil {
@@ -123,6 +111,20 @@ func main() {
 		}
 
 		err = os.WriteFile(outputFile, piece, 0644)
+		if err != nil {
+			panic(err)
+		}
+	} else if command == "download" {
+		outputFilePath := os.Args[3]
+
+		torrentClient, err := torrent.NewClient(os.Args[4], true)
+
+		if err != nil {
+			panic(err)
+		}
+
+		err = torrentClient.DownloadFile(outputFilePath)
+
 		if err != nil {
 			panic(err)
 		}
